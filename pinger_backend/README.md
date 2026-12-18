@@ -1,8 +1,8 @@
-# Flask API and SQLite
+# Flask API와 SQLite
 
-The backend stores raw sketch PNGs and AI-generated PNGs in the same local image directory and records their metadata in SQLite. It does not require Firebase credentials.
+백엔드는 AI 생성 이미지와 원본 손그림 PNG를 같은 이미지 디렉터리에 저장하고, 두 이미지의 메타데이터를 SQLite에서 함께 관리합니다. Firebase 인증 정보는 필요하지 않습니다.
 
-## Run locally
+## 로컬 실행
 
 ```zsh
 cd pinger_backend
@@ -12,29 +12,35 @@ python -m pip install -r requirements-dev.txt
 python app.py
 ```
 
-Open `http://127.0.0.1:5001/health`; a healthy response is `{"status":"ok","database":"sqlite"}`. The database is created at `pinger_backend/pinger.sqlite3`, and image files are written to `pinger_backend/images/`.
+브라우저에서 `http://127.0.0.1:5001/health`를 열어 `{"status":"ok","database":"sqlite"}` 응답을 확인합니다. SQLite 파일은 `pinger_backend/pinger.sqlite3`에 만들어지고, 이미지 파일은 `pinger_backend/images/`에 저장됩니다.
 
-For Flutter Web on the same Mac, set `FLASK_URL=http://127.0.0.1:5001` in `pinger_application/.env`. The API permits local browser origins for development. Keep the local Flask process on its default `127.0.0.1` host while testing in Chrome.
+같은 Mac에서 Flutter Web을 실행할 때는 `pinger_application/.env`에 다음 값을 설정합니다.
 
-REST does not require ngrok. Use ngrok only when another device or network needs to reach the Mac. For a phone on the same Wi-Fi, the Mac's local IP can be used instead. Do not commit or share the ngrok authtoken. The API has no user authentication, so expose it only for short development sessions.
+```env
+FLASK_URL=http://127.0.0.1:5001
+```
 
-## Endpoints
+개발 중인 로컬 브라우저 origin은 API에서 허용합니다. Chrome으로 확인할 때 Flask는 기본값인 `127.0.0.1`에서 실행하면 됩니다.
 
-| Method | Path | Purpose |
+REST API를 쓰는 데 ngrok은 필요하지 않습니다. 다른 기기나 외부 네트워크에서 Mac에 접속할 때만 터널을 사용하세요. ngrok 설정이 초기화된 경우, 터널을 열기 전에 개인 터미널에서 `ngrok config add-authtoken <인증키>`를 다시 실행하고 `ngrok http 5001`로 Flask 포트를 연결합니다. 인증키는 저장소, 앱의 `.env`, 채팅에 넣지 마세요. 로컬 Flask API에는 사용자 인증이 없으므로 개발 확인이 끝나면 터널을 종료하세요. 자세한 내용은 [ngrok Agent 인증키 안내](https://ngrok.com/docs/gateway/agent/authtokens)를 참고하세요.
+
+## API 경로
+
+| 메서드 | 경로 | 용도 |
 | --- | --- | --- |
-| `GET` | `/health` | Check Flask and SQLite startup |
-| `POST` | `/sketches` | Save an original drawing PNG without AI generation |
-| `POST` | `/create` | Save a generated PNG and its prompt |
-| `GET` | `/read?limit=10` | List raw and generated images together |
-| `GET` | `/images/<uuid>.png` | Serve a stored PNG |
-| `PUT` | `/update/<id>` | Change the display name in metadata |
-| `DELETE` | `/delete/<id>` | Delete metadata and its PNG |
+| `GET` | `/health` | Flask와 SQLite 기동 상태 확인 |
+| `POST` | `/sketches` | AI 생성 없이 원본 손그림 PNG 저장 |
+| `POST` | `/create` | 생성된 PNG와 프롬프트 저장 |
+| `GET` | `/read?limit=10` | 원본·생성 이미지 통합 목록 조회 |
+| `GET` | `/images/<uuid>.png` | 저장된 PNG 제공 |
+| `PUT` | `/update/<id>` | 메타데이터의 표시 이름 수정 |
+| `DELETE` | `/delete/<id>` | 메타데이터와 PNG 삭제 |
 
-Uploads use the `image` multipart field. `/sketches` accepts an optional `filename`; `/create` accepts `prompt` and an optional `filename`. Both accept optional sketch JSON in the `sketch` field. Only PNG files up to 16 MB are accepted. User supplied names are display labels only; disk names are UUIDs.
+업로드 파일은 multipart의 `image` 필드로 보냅니다. `/sketches`는 선택적으로 `filename`을 받고, `/create`는 `prompt`와 선택적 `filename`을 받습니다. 두 경로 모두 선택적 `sketch` JSON을 받을 수 있습니다. PNG 형식만 허용하고 파일 크기는 16MB 이하로 제한합니다. 사용자가 보낸 이름은 표시용으로만 저장하고 실제 디스크 파일명은 UUID로 생성합니다.
 
-## SQLite schema
+## SQLite 테이블과 인덱스
 
-The schema is created on startup with direct SQL in `app.py`:
+아래 SQL은 `app.py`에서 직접 실행해 스키마를 생성합니다.
 
 ```sql
 CREATE TABLE IF NOT EXISTS image_metadata (
@@ -53,14 +59,14 @@ CREATE INDEX IF NOT EXISTS idx_image_metadata_type_created_at
     ON image_metadata(image_type, created_at DESC);
 ```
 
-`id` identifies the API record, while `filename` is a server-generated UUID PNG name. Both record identifiers and stored filenames are independent of the user supplied display name. The general time index supports the combined newest-first list; the composite index supports filtering by `image_type` and newest-first ordering.
+`id`는 API 레코드를 식별하고, `filename`은 서버가 만든 UUID PNG 파일명을 저장합니다. 두 값 모두 사용자 표시 이름과 별개입니다. 시간 인덱스는 전체 이미지를 최신순으로 정렬할 때 사용하고, 복합 인덱스는 이미지 종류별 최신순 조회를 지원합니다.
 
-## CRUD verification
+## CRUD 검증
 
 ```zsh
 python -m pytest
 ```
 
-The tests use temporary SQLite databases and image folders. They cover health, raw and generated creation, combined listing, image retrieval, rename, deletion, unsafe display names, invalid PNGs, and limit validation.
+테스트는 임시 SQLite DB와 이미지 디렉터리를 사용합니다. 서버 상태, 원본·생성 이미지 생성과 통합 목록, 이미지 조회, 이름 변경, 삭제, 경로 조작 방지, 잘못된 PNG와 limit 검증을 확인합니다.
 
-Existing files in `images/` are not automatically imported into SQLite. If previous Firestore records need to appear in `/read`, migrate their metadata explicitly before relying on the new list.
+기존 `images/` 파일은 SQLite에 자동 등록되지 않습니다. 이전 Firestore 메타데이터를 새 목록에서도 보여야 한다면, 새 목록을 사용하기 전에 기존 메타데이터를 별도로 마이그레이션해야 합니다.
