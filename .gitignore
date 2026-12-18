@@ -335,4 +335,7 @@ instance/
 # Jupyter 등 기타
 .ipynb_checkpoints/
 
+# User-created image files stay local; existing tracked examples remain tracked.
+pinger_backend/images/*.png
+
 # End of https://www.toptal.com/developers/gitignore/api/flutter,windows,macos,android,swift,git

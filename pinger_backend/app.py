@@ -24,7 +24,7 @@ MAX_IMAGE_BYTES = 16 * 1024 * 1024
 def create_app(test_config: Optional[Dict] = None) -> Flask:
     app = Flask(__name__)
     app.config.from_mapping(
-        DATABASE=str(BASE_DIR / "pinger.sqlite3"),
+        DATABASE=str(BASE_DIR / "DB" / "pinger.sqlite3"),
         UPLOAD_FOLDER=str(BASE_DIR / "images"),
         MAX_CONTENT_LENGTH=MAX_IMAGE_BYTES,
         CORS_ALLOWED_ORIGINS=os.getenv("CORS_ALLOWED_ORIGINS", ""),
@@ -102,7 +102,8 @@ def create_app(test_config: Optional[Dict] = None) -> Flask:
 
         with _connect(app) as connection:
             rows = connection.execute(
-                """SELECT id, image_type, display_name, filename, prompt, created_at
+                """SELECT id, image_type, display_name, filename, prompt,
+                          sketch_json, created_at
                    FROM image_metadata
                    ORDER BY created_at DESC, id DESC
                    LIMIT ?""",
@@ -268,12 +269,15 @@ def _serialize_image(row: sqlite3.Row) -> dict:
         "prompt": row["prompt"],
         "image_url": f"images/{row['filename']}",
         "timestamp": row["created_at"],
+        "sketch": row["sketch_json"],
     }
 
 
 def _display_name(value: str) -> str:
     # This is only a DB display label; the stored path always comes from a UUID.
     safe_name = re.sub(r"[\x00-\x1f/\\]", "_", value).strip(" ._")
+    if safe_name.lower().endswith(".png"):
+        safe_name = safe_name[:-4].rstrip(" ._")
     return safe_name[:100] or "Untitled image"
 
 
