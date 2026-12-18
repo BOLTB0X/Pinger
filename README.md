@@ -5,14 +5,13 @@
 ## 기술스택
 
 ```
-Flutter(Client)
-   → Base64 Encoded Sketch
-      → Flask API (/create)
-          → ControlNet (Colab / API(generate))
-              → Generated Image
-                  → Firebase Storage Upload
-                      → Firestore Metadata 저장
-                          → Flutter 리스트뷰에서 표시  
+Flutter canvas
+   ├─ 원본 저장 → PNG multipart → Flask POST /sketches
+   └─ AI 생성 → 생성 API → 결과 PNG → Flask POST /create
+                                      ↓
+                         로컬 images/ + SQLite metadata
+                                      ↓
+                          Flask GET /read → Flutter 목록
 
 ```
 
@@ -21,8 +20,8 @@ Flutter(Client)
 | Client (App)   | Flutter                                  | 사용자 UI 및 앱 동작                      |
 | Server   | Python + Flask (로컬 서버)               | 이미지 저장, 메타데이터 저장, API 제공    |
 | AI 모델 서버   | Google Colab + Hugging Face              | 스케치 기반 이미지 생성 (`ControlNet`)     |
-| DB             | Firebase Firestore                       | 이미지 메타데이터 관리                    |
-| 이미지 저장소  | 로컬 디렉토리 (`/images`), Google Drive | 생성 이미지 저장소                        |
+| DB             | SQLite                                    | 생성 이미지와 원본 손그림 메타데이터 관리 |
+| 이미지 저장소  | Flask 로컬 디렉토리 (`pinger_backend/images`) | PNG 파일 저장                          |
 
 
 ---

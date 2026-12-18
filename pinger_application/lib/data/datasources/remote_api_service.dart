@@ -83,6 +83,35 @@ class RemoteApiService {
     } // try - catch
   } // postSaveImage
 
+  Future<String?> postSaveRawSketch({
+    required Uint8List imageBytes,
+    required String filename,
+  }) async {
+    try {
+      final request = http.MultipartRequest('POST', _flaskURL('/sketches'))
+        ..fields['filename'] = filename
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            imageBytes,
+            filename: 'sketch.png',
+            contentType: MediaType('image', 'png'),
+          ),
+        );
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      if (response.statusCode == 201) {
+        return jsonDecode(response.body)['doc_id'] as String;
+      }
+      print('손그림 저장 실패: ${response.statusCode} / ${response.body}');
+      return null;
+    } catch (e) {
+      print('손그림 저장 요청 예외: $e');
+      return null;
+    }
+  }
+
   Future<List<GeneratedImageDTO>> getGeneratedImageList({
     int limit = 10,
   }) async {

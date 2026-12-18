@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:pinger_application/domain/usecases/update_image_title_usecase.dart';
 import 'package:provider/provider.dart';
 
 import 'core/network/httpoverrides_service.dart';
@@ -11,6 +10,7 @@ import 'data/datasources/remote_api_service.dart';
 
 import 'domain/usecases/generate_image_usecase.dart';
 import 'domain/usecases/save_image_usecase.dart';
+import 'domain/usecases/save_raw_sketch_usecase.dart';
 import 'domain/usecases/fetch_image_metadata_list_usecase.dart';
 import 'domain/usecases/delete_image_usecase.dart';
 import 'domain/usecases/update_image_title_usecase.dart';
@@ -31,13 +31,16 @@ void main() async {
 
   final remoteApiService = RemoteApiService(
     colabURL: colabURL ?? 'http://localhost:5000',
-    flaskURL: flaskURL ?? 'http://localhost:5000',
+    flaskURL: flaskURL ?? 'http://localhost:5001',
   );
   final imageRepository = ImageRepositoryImpl(remoteApiService);
   final generateImageUseCase = GenerateImageUseCase(
     repository: imageRepository,
   );
   final saveImageUseCase = SaveImageUseCase(repository: imageRepository);
+  final saveRawSketchUseCase = SaveRawSketchUseCase(
+    repository: imageRepository,
+  );
   final fetchImageMetadataListUseCase = FetchImageMetadataListUseCase(
     repository: imageRepository,
   );
@@ -56,6 +59,7 @@ void main() async {
           create: (context) => CanvasViewModel(
             context.read<DrawingManager>(),
             generateImageUseCase,
+            saveRawSketchUseCase,
           ),
         ),
         // ResultViewModel

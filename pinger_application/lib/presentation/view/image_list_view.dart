@@ -20,7 +20,7 @@ class _ImageListViewState extends State<ImageListView> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text("Generated Images"),
+        title: const Text("Saved Images"),
         backgroundColor: Colors.blue,
         actions: [
           IconButton(
@@ -74,7 +74,7 @@ class _ImageListViewState extends State<ImageListView> {
         fit: BoxFit.cover,
       ),
       title: Text(image.filename),
-      subtitle: Text(image.prompt),
+      subtitle: Text(image.imageType == 'raw' ? '원본 손그림' : image.prompt),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

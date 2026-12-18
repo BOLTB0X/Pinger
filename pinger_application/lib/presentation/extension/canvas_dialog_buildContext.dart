@@ -5,6 +5,31 @@ import '../widget/generated_image_bottomsheet.dart';
 import '../widget/loading_dialog.dart';
 
 extension CanvasDialogBuildContext on BuildContext {
+  Future<String?> showSketchActionDialog() {
+    return showDialog<String>(
+      context: this,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('그림 저장'),
+        content: const Text('AI 이미지 생성 또는 원본 손그림 저장을 선택하세요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'raw'),
+            child: const Text('원본 손그림 저장'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'generate'),
+            child: const Text('AI 이미지 생성'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void showStateDialog(String title, String content, VoidCallback onConfirm) {
     showDialog(
       context: this,

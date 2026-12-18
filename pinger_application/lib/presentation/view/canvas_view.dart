@@ -73,21 +73,35 @@ class _CanvasViewState extends State<CanvasView>
     switch (viewModel.status) {
       case CanvasStatus.preparing:
         viewModel.resetStatus();
-        context
-            .showConfirmDialog(
-              title: "Generative image",
-              content:
-                  "Would you like to generate AI images with the prompt you entered?",
-              confirmText: "Generative",
-            )
-            .then((confirmed) {
-              if (confirmed == true) {
-                viewModel.fetchGeneratedImage(_canvasKey);
-              }
-            });
+        context.showSketchActionDialog().then((action) {
+          if (action == 'generate') {
+            viewModel.fetchGeneratedImage(_canvasKey);
+          } else if (action == 'raw') {
+            viewModel.saveRawSketch(_canvasKey);
+          }
+        });
         break;
       case CanvasStatus.loading:
         context.showLoadingDialog("Creating image...");
+        break;
+      case CanvasStatus.savingRaw:
+        context.showLoadingDialog('손그림 저장 중...');
+        break;
+      case CanvasStatus.rawSaved:
+        viewModel.resetStatus();
+        Navigator.popUntil(context, (route) => route.isFirst);
+        context.showStateDialog('저장 완료', '원본 손그림을 저장했습니다.', () {
+          Navigator.pop(context);
+        });
+        break;
+      case CanvasStatus.rawSaveError:
+        viewModel.resetStatus();
+        Navigator.popUntil(context, (route) => route.isFirst);
+        context.showStateDialog(
+          '저장 실패',
+          '손그림을 저장하지 못했습니다. Flask 서버 연결을 확인해 주세요.',
+          () => Navigator.pop(context),
+        );
         break;
       case CanvasStatus.error:
         Navigator.popUntil(context, (route) => route.isFirst);

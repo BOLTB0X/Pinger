@@ -1,2 +1,1 @@
-flask
-firebase-admin
+Flask>=3.0,<4
