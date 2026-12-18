@@ -154,14 +154,17 @@ class CanvasViewModel extends ChangeNotifier {
     notifyListeners();
   } // fetchGeneratedImage
 
-  Future<void> saveRawSketch(GlobalKey key) async {
+  Future<void> saveRawSketch(GlobalKey key, String filename) async {
     status = CanvasStatus.savingRaw;
     notifyListeners();
 
     try {
       final imageBytes = await ImageUtils.extractAsPng(key);
-      final filename = 'sketch_${DateTime.now().millisecondsSinceEpoch}';
-      final docId = await saveRawSketchUseCase(imageBytes, filename);
+      final docId = await saveRawSketchUseCase(
+        imageBytes,
+        filename.trim(),
+        drawingManager.sketches,
+      );
       status = docId == null
           ? CanvasStatus.rawSaveError
           : CanvasStatus.rawSaved;

@@ -32,6 +32,45 @@ extension CanvasDialogBuildContext on BuildContext {
     );
   }
 
+  Future<String?> showRawSketchNameDialog({required String initialName}) async {
+    final controller = TextEditingController(text: initialName);
+    final filename = await showDialog<String>(
+      context: this,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Save original sketch'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'File name',
+            suffixText: '.png',
+          ),
+          onSubmitted: (value) {
+            if (value.trim().isNotEmpty) {
+              Navigator.pop(dialogContext, value.trim());
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) Navigator.pop(dialogContext, name);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return filename;
+  }
+
   void showStateDialog(String title, String content, VoidCallback onConfirm) {
     showDialog(
       context: this,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../viewmodel/canvas_viewmodel.dart';
+import '../viewmodel/image_list_viewmodel.dart';
 import '../extension/canvas_dialog_buildContext.dart';
 import '../widget/icon_action_button.dart';
 import '../widget/input_textfield.dart';
@@ -74,10 +75,21 @@ class _CanvasViewState extends State<CanvasView>
       case CanvasStatus.preparing:
         viewModel.resetStatus();
         context.showSketchActionDialog().then((action) {
+          if (!mounted) return;
           if (action == 'generate') {
             viewModel.fetchGeneratedImage(_canvasKey);
           } else if (action == 'raw') {
-            viewModel.saveRawSketch(_canvasKey);
+            context
+                .showRawSketchNameDialog(
+                  initialName:
+                      'sketch_${DateTime.now().millisecondsSinceEpoch}',
+                )
+                .then((filename) {
+                  if (!mounted) return;
+                  if (filename != null && filename.trim().isNotEmpty) {
+                    viewModel.saveRawSketch(_canvasKey, filename.trim());
+                  }
+                });
           }
         });
         break;
@@ -89,6 +101,7 @@ class _CanvasViewState extends State<CanvasView>
         break;
       case CanvasStatus.rawSaved:
         viewModel.resetStatus();
+        context.read<ImageListViewModel>().loadImages();
         Navigator.popUntil(context, (route) => route.isFirst);
         context.showStateDialog(
           'Saved',

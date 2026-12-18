@@ -36,8 +36,16 @@ class ImageRepositoryImpl implements ImageRepository {
   } // saveGeneratedImage
 
   @override
-  Future<String?> saveRawSketch(Uint8List image, String filename) {
-    return apiService.postSaveRawSketch(imageBytes: image, filename: filename);
+  Future<String?> saveRawSketch(
+    Uint8List image,
+    String filename,
+    List<Sketch> sketches,
+  ) {
+    return apiService.postSaveRawSketch(
+      imageBytes: image,
+      filename: filename,
+      sketches: SketchUtils().toDtoList(sketches),
+    );
   }
 
   @override

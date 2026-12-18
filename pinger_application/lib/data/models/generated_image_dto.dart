@@ -7,6 +7,7 @@ class GeneratedImageDTO {
   final String imageUrl;
   final DateTime timestamp;
   final String imageType;
+  final String? sketchJson;
 
   GeneratedImageDTO({
     required this.docId,
@@ -15,6 +16,7 @@ class GeneratedImageDTO {
     required this.imageUrl,
     required this.timestamp,
     this.imageType = 'generated',
+    this.sketchJson,
   }); // init
 
   factory GeneratedImageDTO.fromJson(Map<String, dynamic> json) {
@@ -25,6 +27,7 @@ class GeneratedImageDTO {
       imageUrl: json['image_url'],
       timestamp: DateTime.parse(json['timestamp']),
       imageType: json['image_type'] ?? 'generated',
+      sketchJson: json['sketch'],
     );
   } // fromJson
 
@@ -36,6 +39,7 @@ class GeneratedImageDTO {
       'image_url': imageUrl,
       'timestamp': timestamp.toIso8601String(),
       'image_type': imageType,
+      'sketch': sketchJson,
     };
   } // toJson
 
@@ -47,6 +51,7 @@ class GeneratedImageDTO {
       imageUrl: imageUrl,
       timestamp: timestamp,
       imageType: imageType,
+      sketchJson: sketchJson,
     );
   } // toDomain
 } // GeneratedImageDTO

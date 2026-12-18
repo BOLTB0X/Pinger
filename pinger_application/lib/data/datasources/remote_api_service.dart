@@ -86,10 +86,14 @@ class RemoteApiService {
   Future<String?> postSaveRawSketch({
     required Uint8List imageBytes,
     required String filename,
+    required List<SketchDTO> sketches,
   }) async {
     try {
       final request = http.MultipartRequest('POST', _flaskURL('/sketches'))
         ..fields['filename'] = filename
+        ..fields['sketch'] = jsonEncode(
+          sketches.map((e) => e.toJson()).toList(),
+        )
         ..files.add(
           http.MultipartFile.fromBytes(
             'image',

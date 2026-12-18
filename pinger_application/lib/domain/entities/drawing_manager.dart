@@ -61,13 +61,25 @@ class DrawingManager extends ChangeNotifier {
   void clear() {
     _history.clear();
     _currentSketch = null;
+    notifyListeners();
   } // clear
+
+  void loadSketches(List<Sketch> sketches) {
+    _history.clear();
+    _currentSketch = null;
+    for (final sketch in sketches) {
+      _history.add(sketch);
+    }
+    notifyListeners();
+  } // loadSketches
 
   void undo() {
     _history.undo();
+    notifyListeners();
   } // undo
 
   void redo() {
     _history.redo();
+    notifyListeners();
   } // undo
 } // DrawingManager

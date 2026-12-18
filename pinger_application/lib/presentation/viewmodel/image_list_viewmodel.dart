@@ -31,8 +31,6 @@ class ImageListViewModel extends ChangeNotifier {
     required this.updateImageTitleUseCase,
   }) {
     _url = dotenv.env['FLASK_URL'] ?? 'http://localhost:5001';
-    print(_url);
-    loadImages();
   }
 
   Future<void> loadImages({int limit = 10}) async {
@@ -78,6 +76,8 @@ class ImageListViewModel extends ChangeNotifier {
   }
 
   String _extractFileNameWithoutExtension(String filename) {
-    return filename.split('.').first;
+    return filename.toLowerCase().endsWith('.png')
+        ? filename.substring(0, filename.length - 4)
+        : filename;
   }
 } // ImageListViewModel
