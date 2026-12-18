@@ -74,7 +74,7 @@ class _ImageListViewState extends State<ImageListView> {
         fit: BoxFit.cover,
       ),
       title: Text(image.filename),
-      subtitle: Text(image.imageType == 'raw' ? '원본 손그림' : image.prompt),
+      subtitle: Text(image.imageType == 'raw' ? 'Raw sketch' : image.prompt),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

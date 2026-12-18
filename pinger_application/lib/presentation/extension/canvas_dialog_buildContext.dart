@@ -10,20 +10,22 @@ extension CanvasDialogBuildContext on BuildContext {
       context: this,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('그림 저장'),
-        content: const Text('AI 이미지 생성 또는 원본 손그림 저장을 선택하세요.'),
+        title: const Text('Save drawing'),
+        content: const Text(
+          'Choose AI image generation or save the original sketch.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('취소'),
+            child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'raw'),
-            child: const Text('원본 손그림 저장'),
+            child: const Text('Save original sketch'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, 'generate'),
-            child: const Text('AI 이미지 생성'),
+            child: const Text('Generate AI image'),
           ),
         ],
       ),

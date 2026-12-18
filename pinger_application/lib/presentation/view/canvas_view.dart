@@ -85,21 +85,25 @@ class _CanvasViewState extends State<CanvasView>
         context.showLoadingDialog("Creating image...");
         break;
       case CanvasStatus.savingRaw:
-        context.showLoadingDialog('손그림 저장 중...');
+        context.showLoadingDialog('Saving original sketch...');
         break;
       case CanvasStatus.rawSaved:
         viewModel.resetStatus();
         Navigator.popUntil(context, (route) => route.isFirst);
-        context.showStateDialog('저장 완료', '원본 손그림을 저장했습니다.', () {
-          Navigator.pop(context);
-        });
+        context.showStateDialog(
+          'Saved',
+          'Original sketch saved successfully.',
+          () {
+            Navigator.pop(context);
+          },
+        );
         break;
       case CanvasStatus.rawSaveError:
         viewModel.resetStatus();
         Navigator.popUntil(context, (route) => route.isFirst);
         context.showStateDialog(
-          '저장 실패',
-          '손그림을 저장하지 못했습니다. Flask 서버 연결을 확인해 주세요.',
+          'Save failed',
+          'Could not save the sketch. Check the Flask server connection.',
           () => Navigator.pop(context),
         );
         break;
