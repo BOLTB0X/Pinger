@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../domain/usecases/generate_image_usecase.dart';
 import '../../domain/entities/drawing_manager.dart';
 import '../../core/utils/image_utils.dart';
