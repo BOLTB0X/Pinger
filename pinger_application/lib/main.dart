@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:pinger_application/domain/usecases/update_image_title_usecase.dart';
 import 'package:provider/provider.dart';

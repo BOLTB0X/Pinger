@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../widget/state_dialog.dart';
 import '../widget/generated_image_bottomsheet.dart';
 import '../widget/loading_dialog.dart';

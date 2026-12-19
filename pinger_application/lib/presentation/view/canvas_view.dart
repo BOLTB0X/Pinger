@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../viewmodel/canvas_viewmodel.dart';
 import '../extension/canvas_dialog_buildContext.dart';
