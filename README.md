@@ -5,30 +5,29 @@
 ## 기술스택
 
 ```
-Flutter(Client)
-   → Base64 Encoded Sketch
-      → Flask API (/create)
-          → ControlNet (Colab / API(generate))
-              → Generated Image
-                  → Firebase Storage Upload
-                      → Firestore Metadata 저장
-                          → Flutter 리스트뷰에서 표시  
+Flutter canvas
+   ├─ 원본 손그림 저장 → PNG multipart → Flask POST /sketches
+   └─ AI 이미지 생성 → 생성 API → 결과 PNG → Flask POST /create
+                                      ↓
+                          로컬 images/ + SQLite 메타데이터
+                                      ↓
+                         Flask GET /read → Flutter 저장 목록
 
 ```
 
-| 구성 요소       | 기술 스택                                | 설명                                      |
-|----------------|------------------------------------------|-------------------------------------------|
-| Client (App)   | Flutter                                  | 사용자 UI 및 앱 동작                      |
-| Server   | Python + Flask (로컬 서버)               | 이미지 저장, 메타데이터 저장, API 제공    |
-| AI 모델 서버   | Google Colab + Hugging Face              | 스케치 기반 이미지 생성 (`ControlNet`)     |
-| DB             | Firebase Firestore                       | 이미지 메타데이터 관리                    |
-| 이미지 저장소  | 로컬 디렉토리 (`/images`), Google Drive | 생성 이미지 저장소                        |
+| 구성 요소 | 기술 스택 | 설명 |
+| --- | --- | --- |
+| 앱 | Flutter | 그림 그리기, 이미지 생성·저장, 저장 목록 |
+| API 서버 | Python + Flask | 이미지 저장·조회·수정·삭제 API |
+| AI 모델 서버 | Google Colab + Hugging Face | 스케치 기반 이미지 생성 (`ControlNet`) |
+| 데이터베이스 | SQLite | 생성 이미지와 원본 손그림 메타데이터 관리 |
+| 이미지 파일 | `pinger_backend/images/` | PNG 원본 파일 저장 |
 
 
 ---
 
 
-## [Drawing](https://github.com/BOLTB0X/Pinger/tree/main/pinger_application/lib/domain/entities)
+## [그리기](https://github.com/BOLTB0X/Pinger/tree/main/pinger_application/lib/domain/entities)
 
 <p align="center">
   <table style="width:100%; text-align:center; border-spacing:20px;">
@@ -76,7 +75,7 @@ Flutter(Client)
 </p>
 
 <details>
-<summary> DrawingCanvas </summary>
+<summary> 그리기 캔버스 (DrawingCanvas) </summary>
 
 ```dart
 class DrawingCanvas extends StatelessWidget {
@@ -127,7 +126,7 @@ class DrawingCanvas extends StatelessWidget {
 
 
 <details>
-<summary> DrawingPainter </summary>
+<summary> 그리기 렌더링 (DrawingPainter) </summary>
 
 ```dart
 class DrawingPainter extends CustomPainter {
@@ -171,7 +170,7 @@ class DrawingPainter extends CustomPainter {
 
 ---
 
-## Edit
+## 편집
 
 <p align="center">
   <table style="width:100%; text-align:center; border-spacing:20px;">
@@ -276,7 +275,7 @@ class DrawingPainter extends CustomPainter {
 </p>
 
 <details>
-<summary> PathHistory </summary>
+<summary> 경로 기록 (PathHistory) </summary>
 
 ```dart
 class PathHistory {
@@ -316,7 +315,7 @@ class PathHistory {
 </details>
 
 <details>
-<summary> DrawingManager </summary>
+<summary> 그리기 상태 관리 (DrawingManager) </summary>
 
 ```dart
 class DrawingManager extends ChangeNotifier {
@@ -394,7 +393,7 @@ class DrawingManager extends ChangeNotifier {
 
 ---
 
-## Generate
+## AI 이미지 생성 및 저장
 
 <p align="center">
   <table style="width:100%; text-align:center; border-spacing:20px;">
@@ -442,7 +441,7 @@ class DrawingManager extends ChangeNotifier {
 </p>
 
 <details>
-<summary> AI Code </summary>
+<summary> AI 이미지 생성 코드 예시 </summary>
 
 ```py
 class ImageAI:
@@ -534,7 +533,7 @@ def generate():
 
 
 <details>
-<summary> generate (REST API) </summary>
+<summary> 생성 API 예시 </summary>
 
 ```py
 @app.route("/generate", methods=["POST"])
@@ -556,7 +555,9 @@ def generate():
 </details>
 
 <details>
-<summary> CRUD </summary>
+<summary> 이미지 저장·조회·수정·삭제 API </summary>
+
+현재 Flask·SQLite 구현은 [백엔드 안내 문서](pinger_backend/README.md)를 참고하세요. 아래 코드는 Firestore를 사용하던 과거 구현 예시이며 현재 실행 코드와 다릅니다.
 
 ```py
 @app.route("/create", methods=["POST"])
@@ -732,7 +733,7 @@ def update(doc_id):
 
 
 <details>
-<summary> Maintenance Script </summary>
+<summary> 과거 데이터 유지보수 스크립트 </summary>
 
 firebase(NoSQL) DB 수정, 데이터 정리, 백업 등 코드
 
@@ -747,7 +748,7 @@ firebase(NoSQL) DB 수정, 데이터 정리, 백업 등 코드
 </details>
 
 
-## 참고
+## 참고 자료
 
 - [Hugging face](https://huggingface.co/)
 

@@ -73,21 +73,39 @@ class _CanvasViewState extends State<CanvasView>
     switch (viewModel.status) {
       case CanvasStatus.preparing:
         viewModel.resetStatus();
-        context
-            .showConfirmDialog(
-              title: "Generative image",
-              content:
-                  "Would you like to generate AI images with the prompt you entered?",
-              confirmText: "Generative",
-            )
-            .then((confirmed) {
-              if (confirmed == true) {
-                viewModel.fetchGeneratedImage(_canvasKey);
-              }
-            });
+        context.showSketchActionDialog().then((action) {
+          if (action == 'generate') {
+            viewModel.fetchGeneratedImage(_canvasKey);
+          } else if (action == 'raw') {
+            viewModel.saveRawSketch(_canvasKey);
+          }
+        });
         break;
       case CanvasStatus.loading:
         context.showLoadingDialog("Creating image...");
+        break;
+      case CanvasStatus.savingRaw:
+        context.showLoadingDialog('Saving original sketch...');
+        break;
+      case CanvasStatus.rawSaved:
+        viewModel.resetStatus();
+        Navigator.popUntil(context, (route) => route.isFirst);
+        context.showStateDialog(
+          'Saved',
+          'Original sketch saved successfully.',
+          () {
+            Navigator.pop(context);
+          },
+        );
+        break;
+      case CanvasStatus.rawSaveError:
+        viewModel.resetStatus();
+        Navigator.popUntil(context, (route) => route.isFirst);
+        context.showStateDialog(
+          'Save failed',
+          'Could not save the sketch. Check the Flask server connection.',
+          () => Navigator.pop(context),
+        );
         break;
       case CanvasStatus.error:
         Navigator.popUntil(context, (route) => route.isFirst);

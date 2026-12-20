@@ -1,212 +1,299 @@
+"""Local Flask API for saving generated images and original sketches."""
+
+from __future__ import annotations
+
+import json
 import os
-from flask import Flask, request, jsonify, send_from_directory
-from datetime import datetime
+import re
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, Iterator, Optional
+from urllib.parse import urlsplit
 
-# python-dotenv 임포트
-from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_from_directory
 
-# Firebase 관련 임포트
-import firebase_admin
-from firebase_admin import credentials, initialize_app
-from firebase_admin import firestore
-from google.cloud.firestore import Query
 
-load_dotenv()
-app = Flask(__name__)
-UPLOAD_FOLDER = 'images'
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+BASE_DIR = Path(__file__).resolve().parent
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
-# Firebase 초기화
-firebase_key_path = os.getenv('FIREBASE_KEY_PATH')
 
-if not firebase_admin._apps:
-    if not firebase_key_path:
-        print("에러: FIREBASE_KEY_PATH 환경 변수가 설정 X")
-        db = None
-    else:
+def create_app(test_config: Optional[Dict] = None) -> Flask:
+    app = Flask(__name__)
+    app.config.from_mapping(
+        DATABASE=str(BASE_DIR / "DB" / "pinger.sqlite3"),
+        UPLOAD_FOLDER=str(BASE_DIR / "images"),
+        MAX_CONTENT_LENGTH=MAX_IMAGE_BYTES,
+        CORS_ALLOWED_ORIGINS=os.getenv("CORS_ALLOWED_ORIGINS", ""),
+    )
+    if test_config:
+        app.config.update(test_config)
+
+    Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
+    Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
+    initialize_database(app)
+
+    @app.after_request
+    def add_local_cors_headers(response):
+        origin = request.headers.get("Origin")
+        if origin and _origin_is_allowed(origin, app.config["CORS_ALLOWED_ORIGINS"]):
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            response.headers["Vary"] = "Origin"
+        return response
+
+    @app.errorhandler(413)
+    def image_too_large(_error):
+        return jsonify({"error": "Image is larger than 16 MB."}), 413
+
+    @app.get("/")
+    @app.get("/health")
+    def health():
+        return jsonify({"status": "ok", "database": "sqlite"}), 200
+
+    @app.post("/create")
+    def create_generated_image():
+        """Keep the existing generated-image save endpoint compatible."""
+        image = request.files.get("image")
+        prompt = (request.form.get("prompt") or "").strip()
+        display_name = request.form.get("filename") or "Generated image"
+        sketch_json = request.form.get("sketch")
+        if image is None or not prompt:
+            return jsonify({"error": "image and prompt are required."}), 400
+        return _save_image(
+            app,
+            image,
+            image_type="generated",
+            display_name=display_name,
+            prompt=prompt,
+            sketch_json=sketch_json,
+        )
+
+    @app.post("/sketches")
+    def create_raw_sketch():
+        """Save a hand-drawn PNG without calling the image-generation service."""
+        image = request.files.get("image")
+        if image is None:
+            return jsonify({"error": "image is required."}), 400
+        display_name = request.form.get("filename") or "Raw sketch"
+        sketch_json = request.form.get("sketch")
+        return _save_image(
+            app,
+            image,
+            image_type="raw",
+            display_name=display_name,
+            prompt="",
+            sketch_json=sketch_json,
+        )
+
+    @app.get("/read")
+    def read_images():
+        raw_limit = request.args.get("limit", "10")
         try:
-            cred = credentials.Certificate(firebase_key_path)
-            initialize_app(cred)
-            db = firestore.client()
-            print("Firebase init 성공")
-        except Exception as e:
-            print(f"Firebase 초기화 중 에러 발생: {e}")
-            db = None
-else:
-    db = firestore.client()
-    print("이미 됌")
-## if not firebase_admin._apps:
+            limit = int(raw_limit)
+        except ValueError:
+            return jsonify({"error": "limit must be an integer."}), 400
+        if not 1 <= limit <= 100:
+            return jsonify({"error": "limit must be between 1 and 100."}), 400
 
-@app.route("/")
-def home():
-    return "Flask 서버가 정상 작동 중!"
+        with _connect(app) as connection:
+            rows = connection.execute(
+                """SELECT id, image_type, display_name, filename, prompt,
+                          sketch_json, created_at
+                   FROM image_metadata
+                   ORDER BY created_at DESC, id DESC
+                   LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        return jsonify([_serialize_image(row) for row in rows]), 200
 
-@app.route("/create", methods=["POST"])
-def create():
-    print(">>> /create 엔드포인트에 POST 요청 수신됨!")
-    if not db:
-        return jsonify({"error": "Firebase 초기화 실패"}), 500
+    @app.get("/images/<path:filename>")
+    def serve_image(filename: str):
+        # Only UUID-based PNG names created by this service can be addressed.
+        if not re.fullmatch(r"[0-9a-f]{32}\.png", filename):
+            return jsonify({"error": "Image not found."}), 404
+        return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
 
-    image = request.files.get("image")
-    prompt = request.form.get("prompt")
-    filename = request.form.get("filename")
+    @app.delete("/delete/<image_id>")
+    def delete_image(image_id: str):
+        row = _find_image(app, image_id)
+        if row is None:
+            return jsonify({"error": "Image not found."}), 404
 
-    if not image or not prompt or not filename:
-        return jsonify({"error": "Missing data"}), 400
+        with _connect(app) as connection:
+            connection.execute("DELETE FROM image_metadata WHERE id = ?", (image_id,))
+        image_path = Path(app.config["UPLOAD_FOLDER"]) / row["filename"]
+        image_path.unlink(missing_ok=True)
+        return jsonify({"message": "Image deleted."}), 200
 
-    try:
-        base_name = filename
-        extension = ".png"
-        full_name = base_name + extension
-        image_path = os.path.join(UPLOAD_FOLDER, full_name)
+    @app.put("/update/<image_id>")
+    def update_image_name(image_id: str):
+        new_name = (request.form.get("filename") or "").strip()
+        if not new_name:
+            return jsonify({"error": "filename is required."}), 400
 
-        count = 1
-        while os.path.exists(image_path):
-            full_name = f"{base_name}_{count}{extension}"
-            image_path = os.path.join(UPLOAD_FOLDER, full_name)
-            count += 1
+        row = _find_image(app, image_id)
+        if row is None:
+            return jsonify({"error": "Image not found."}), 404
 
-        # 이미지 저장
-        image.save(image_path)
+        display_name = _display_name(new_name)
+        with _connect(app) as connection:
+            connection.execute(
+                "UPDATE image_metadata SET display_name = ? WHERE id = ?",
+                (display_name, image_id),
+            )
+        return jsonify({"message": "Image name updated."}), 200
 
-        image_url = f"images/{full_name}"
+    return app
 
-        doc_ref = db.collection("generated_images").document()
-        doc_ref.set({
-            "doc_id": doc_ref.id,
-            "prompt": prompt,
-            "filename": full_name,
-            "image_url": image_url,
-            "timestamp": datetime.now().isoformat()
-        })
 
-        return jsonify({
-            "message": "Saved successfully",
-            "doc_id": doc_ref.id,
-            "image_url": image_url
-        }), 201
+def initialize_database(app: Flask) -> None:
+    with _connect(app) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS image_metadata (
+                id TEXT PRIMARY KEY,
+                image_type TEXT NOT NULL CHECK (image_type IN ('generated', 'raw')),
+                display_name TEXT NOT NULL,
+                filename TEXT NOT NULL UNIQUE,
+                prompt TEXT NOT NULL DEFAULT '',
+                sketch_json TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_image_metadata_created_at
+                ON image_metadata(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_image_metadata_type_created_at
+                ON image_metadata(image_type, created_at DESC);
+            """
+        )
 
-    except Exception as e:
-        print(f"Error in create function: {e}")
-        return jsonify({"error": str(e)}), 500
-## create
 
-@app.route("/read", methods=["GET"])
-def read():
-    print(">>> /read 엔드포인트에 GET 요청 수신됨!")
+def _save_image(
+    app: Flask,
+    image,
+    *,
+    image_type: str,
+    display_name: str,
+    prompt: str,
+    sketch_json: Optional[str],
+):
+    if sketch_json:
+        try:
+            json.loads(sketch_json)
+        except (TypeError, json.JSONDecodeError):
+            return jsonify({"error": "sketch must contain valid JSON."}), 400
 
-    if not db:
-        return jsonify({"error": "Firebase is not initialized."}), 500
+    image_bytes = image.read(MAX_IMAGE_BYTES + 1)
+    if not image_bytes:
+        return jsonify({"error": "image is empty."}), 400
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        return jsonify({"error": "Image is larger than 16 MB."}), 413
+    if not image_bytes.startswith(PNG_SIGNATURE):
+        return jsonify({"error": "Only PNG images are supported."}), 415
 
-    try:
-        limit = int(request.args.get("limit", 10))
-        docs = db.collection("generated_images") \
-                 .order_by("timestamp", direction=firestore.Query.DESCENDING) \
-                 .limit(limit) \
-                 .stream()
-
-        base_url = request.host_url.rstrip('/')
-        result = []
-
-        for doc in docs:
-            data = doc.to_dict()
-            data["id"] = doc.id
-
-            data["image_url"] = f"images/{data['filename']}"
-            result.append(data)
-
-        return jsonify(result), 200
-    except Exception as e:
-        print(f"Error in read function: {e}")
-        return jsonify({"error": str(e)}), 500
-## read
-
-@app.route("/images/<path:filename>")
-def serve_image(filename):
-    return send_from_directory(UPLOAD_FOLDER, filename)
-## serve_image
-
-@app.route("/delete/<doc_id>", methods=["DELETE"])
-def delete(doc_id):
-    print(f">>> /delete/{doc_id} DELETE 요청 수신됨!")
-
-    if not db:
-        return jsonify({"error": "Firebase is not initialized."}), 500
-
-    try:
-        doc_ref = db.collection("generated_images").document(doc_id)
-        doc = doc_ref.get()
-
-        if not doc.exists:
-            return jsonify({"message": "No document found with that doc_id"}), 404
-
-        data = doc.to_dict()
-        filename = data.get("filename")
-        image_path = os.path.join(UPLOAD_FOLDER, filename)
-
-        # 이미지 삭제
-        if os.path.exists(image_path):
-            os.remove(image_path)
-            print(f"로컬 파일 삭제됨: {image_path}")
-        else:
-            print(f"파일 없음: {image_path}")
-
-        # Firestore 삭제
-        doc_ref.delete()
-
-        return jsonify({"message": "Document and image deleted successfully"}), 200
-    except Exception as e:
-        print(f"Error in delete function: {e}")
-        return jsonify({"error": str(e)}), 500
-## delete
-
-@app.route("/update/<doc_id>", methods=["PUT"])
-def update(doc_id):
-    print(f">>> /update/{doc_id} PUT 요청 수신됨!")
-    if not db:
-        return jsonify({"error": "Firebase is not initialized."}), 500
+    image_id = uuid.uuid4().hex
+    stored_filename = f"{image_id}.png"
+    image_path = Path(app.config["UPLOAD_FOLDER"]) / stored_filename
+    created_at = datetime.now(timezone.utc).isoformat()
+    safe_display_name = _display_name(display_name)
 
     try:
-        doc_ref = db.collection("generated_images").document(doc_id)
-        doc = doc_ref.get()
+        image_path.write_bytes(image_bytes)
+        with _connect(app) as connection:
+            connection.execute(
+                """INSERT INTO image_metadata
+                   (id, image_type, display_name, filename, prompt, sketch_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    image_id,
+                    image_type,
+                    safe_display_name,
+                    stored_filename,
+                    prompt,
+                    sketch_json,
+                    created_at,
+                ),
+            )
+    except sqlite3.Error:
+        image_path.unlink(missing_ok=True)
+        app.logger.exception("Could not save image metadata")
+        return jsonify({"error": "Could not save image metadata."}), 500
+    except OSError:
+        image_path.unlink(missing_ok=True)
+        app.logger.exception("Could not write image file")
+        return jsonify({"error": "Could not save image file."}), 500
 
-        if not doc.exists:
-            return jsonify({"message": "No document found with that doc_id"}), 404
+    return jsonify(
+        {
+            "message": "Image saved.",
+            "doc_id": image_id,
+            "image_url": f"images/{stored_filename}",
+            "image_type": image_type,
+        }
+    ), 201
 
-        data = doc.to_dict()
 
-        new_filename = request.form.get("filename")
-        if not new_filename:
-            return jsonify({"error": "filename 필드가 필요합니다."}), 400
+@contextmanager
+def _connect(app: Flask) -> Iterator[sqlite3.Connection]:
+    connection = sqlite3.connect(app.config["DATABASE"])
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
-        # 기존 파일 경로
-        old_filename = data["filename"]
-        image_path_old = os.path.join(UPLOAD_FOLDER, old_filename)
 
-        # 새 파일 경로
-        new_filename_full = new_filename + ".png"
-        image_path_new = os.path.join(UPLOAD_FOLDER, new_filename_full)
+def _find_image(app: Flask, image_id: str):
+    with _connect(app) as connection:
+        return connection.execute(
+            """SELECT id, image_type, display_name, filename, prompt, created_at
+               FROM image_metadata WHERE id = ?""",
+            (image_id,),
+        ).fetchone()
 
-        # 로컬 파일 이름 변경
-        if os.path.exists(image_path_old):
-            os.rename(image_path_old, image_path_new)
-            print(f"파일명 변경 완료: {old_filename} -> {new_filename_full}")
-        else:
-            print(f"기존 이미지 없음: {image_path_old}")
-            return jsonify({"error": "로컬 이미지 파일이 존재하지 않습니다."}), 404
 
-        # Firestore 필드 업데이트
-        doc_ref.update({
-            "filename": new_filename_full,
-            "image_url": f"images/{new_filename_full}"
-        })
+def _serialize_image(row: sqlite3.Row) -> dict:
+    return {
+        "doc_id": row["id"],
+        "image_type": row["image_type"],
+        "filename": f"{row['display_name']}.png",
+        "prompt": row["prompt"],
+        "image_url": f"images/{row['filename']}",
+        "timestamp": row["created_at"],
+        "sketch": row["sketch_json"],
+    }
 
-        return jsonify({"message": "Filename updated successfully"}), 200
 
-    except Exception as e:
-        print(f"Error in update function: {e}")
-        return jsonify({"error": str(e)}), 500
-## update
+def _display_name(value: str) -> str:
+    # This is only a DB display label; the stored path always comes from a UUID.
+    safe_name = re.sub(r"[\x00-\x1f/\\]", "_", value).strip(" ._")
+    if safe_name.lower().endswith(".png"):
+        safe_name = safe_name[:-4].rstrip(" ._")
+    return safe_name[:100] or "Untitled image"
 
-if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5001)
+
+def _origin_is_allowed(origin: str, configured_origins: str) -> bool:
+    allowed = {item.strip() for item in configured_origins.split(",") if item.strip()}
+    if origin in allowed:
+        return True
+    parsed = urlsplit(origin)
+    return parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"}
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5001"))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+    app.run(host=host, port=port, debug=debug)

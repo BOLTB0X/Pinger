@@ -16,6 +16,8 @@ abstract class ImageRepository {
     List<Sketch> sketches,
   ); // saveGeneratedImage
 
+  Future<String?> saveRawSketch(Uint8List image, String filename);
+
   Future<List<GeneratedImage>> fetchGeneratedImageList({
     int limit = 10,
   }); // fetchGeneratedImageList

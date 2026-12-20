@@ -6,6 +6,7 @@ class GeneratedImage {
   final String filename;
   final String imageUrl;
   final DateTime timestamp;
+  final String imageType;
 
   GeneratedImage({
     required this.docId,
@@ -13,6 +14,7 @@ class GeneratedImage {
     required this.filename,
     required this.imageUrl,
     required this.timestamp,
+    this.imageType = 'generated',
   }); // init
 
   factory GeneratedImage.fromJson(Map<String, dynamic> json) {
@@ -32,6 +34,7 @@ class GeneratedImage {
       filename: filename,
       imageUrl: imageUrl,
       timestamp: timestamp,
+      imageType: imageType,
     );
   } // toDTO
 } // GeneratedImage

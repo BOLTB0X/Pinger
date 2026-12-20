@@ -30,7 +30,7 @@ class ImageListViewModel extends ChangeNotifier {
     required this.deleteImageUseCase,
     required this.updateImageTitleUseCase,
   }) {
-    _url = dotenv.env['FLASK_URL'] ?? 'http://localhost:50';
+    _url = dotenv.env['FLASK_URL'] ?? 'http://localhost:5001';
     print(_url);
     loadImages();
   }

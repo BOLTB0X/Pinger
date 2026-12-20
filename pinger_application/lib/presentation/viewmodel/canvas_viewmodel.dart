@@ -1,14 +1,26 @@
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import '../../domain/usecases/generate_image_usecase.dart';
+import '../../domain/usecases/save_raw_sketch_usecase.dart';
 import '../../domain/entities/drawing_manager.dart';
 import '../../core/utils/image_utils.dart';
 
-enum CanvasStatus { idle, my, preparing, loading, success, error }
+enum CanvasStatus {
+  idle,
+  my,
+  preparing,
+  loading,
+  success,
+  error,
+  savingRaw,
+  rawSaved,
+  rawSaveError,
+}
 
 class CanvasViewModel extends ChangeNotifier {
   DrawingManager drawingManager;
   GenerateImageUseCase generateImageUseCase;
+  SaveRawSketchUseCase saveRawSketchUseCase;
 
   CanvasStatus status = CanvasStatus.idle;
   Uint8List? resultImage;
@@ -34,7 +46,11 @@ class CanvasViewModel extends ChangeNotifier {
   bool get isInputModeActive => _showPrompt || _showSlider;
   bool get showEditBar => _showEditBar;
 
-  CanvasViewModel(this.drawingManager, this.generateImageUseCase) {
+  CanvasViewModel(
+    this.drawingManager,
+    this.generateImageUseCase,
+    this.saveRawSketchUseCase,
+  ) {
     promptController.text = _prompt;
   }
 
@@ -137,4 +153,23 @@ class CanvasViewModel extends ChangeNotifier {
 
     notifyListeners();
   } // fetchGeneratedImage
+
+  Future<void> saveRawSketch(GlobalKey key) async {
+    status = CanvasStatus.savingRaw;
+    notifyListeners();
+
+    try {
+      final imageBytes = await ImageUtils.extractAsPng(key);
+      final filename = 'sketch_${DateTime.now().millisecondsSinceEpoch}';
+      final docId = await saveRawSketchUseCase(imageBytes, filename);
+      status = docId == null
+          ? CanvasStatus.rawSaveError
+          : CanvasStatus.rawSaved;
+    } catch (e) {
+      print('Raw sketch save error: $e');
+      status = CanvasStatus.rawSaveError;
+    }
+
+    notifyListeners();
+  }
 } // CanvasViewModel

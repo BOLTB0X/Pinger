@@ -36,6 +36,11 @@ class ImageRepositoryImpl implements ImageRepository {
   } // saveGeneratedImage
 
   @override
+  Future<String?> saveRawSketch(Uint8List image, String filename) {
+    return apiService.postSaveRawSketch(imageBytes: image, filename: filename);
+  }
+
+  @override
   Future<List<GeneratedImage>> fetchGeneratedImageList({int limit = 10}) async {
     final dtoList = await apiService.getGeneratedImageList(limit: limit);
     return dtoList.map((dto) => dto.toDomain()).toList();

@@ -5,6 +5,33 @@ import '../widget/generated_image_bottomsheet.dart';
 import '../widget/loading_dialog.dart';
 
 extension CanvasDialogBuildContext on BuildContext {
+  Future<String?> showSketchActionDialog() {
+    return showDialog<String>(
+      context: this,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Save drawing'),
+        content: const Text(
+          'Choose AI image generation or save the original sketch.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'raw'),
+            child: const Text('Save original sketch'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'generate'),
+            child: const Text('Generate AI image'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void showStateDialog(String title, String content, VoidCallback onConfirm) {
     showDialog(
       context: this,
