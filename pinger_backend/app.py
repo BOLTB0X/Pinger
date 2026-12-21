@@ -105,11 +105,13 @@ def create_app(test_config: Optional[Dict] = None) -> Flask:
                 """SELECT id, image_type, display_name, filename, prompt,
                           sketch_json, created_at
                    FROM image_metadata
-                   ORDER BY created_at DESC, id DESC
-                   LIMIT ?""",
-                (limit,),
+                   ORDER BY created_at DESC, id DESC""",
             ).fetchall()
-        return jsonify([_serialize_image(row) for row in rows]), 200
+        image_dir = Path(app.config["UPLOAD_FOLDER"])
+        available_rows = [
+            row for row in rows if (image_dir / row["filename"]).is_file()
+        ]
+        return jsonify([_serialize_image(row) for row in available_rows[:limit]]), 200
 
     @app.get("/images/<path:filename>")
     def serve_image(filename: str):

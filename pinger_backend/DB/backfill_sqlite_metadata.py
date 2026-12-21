@@ -19,7 +19,13 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 UUID_PNG_PATTERN = re.compile(r"^[0-9a-f]{32}\.png$")
 
 
-def backfill_missing_images(app, *, apply: bool = False, image_type: str = "generated") -> int:
+def backfill_missing_images(
+    app,
+    *,
+    apply: bool = False,
+    image_type: str = "generated",
+    prune_missing: bool = False,
+) -> int:
     """Add unregistered PNGs; leave files and DB untouched unless apply=True."""
     if image_type not in {"generated", "raw"}:
         raise ValueError("image_type must be 'generated' or 'raw'")
@@ -80,6 +86,12 @@ def backfill_missing_images(app, *, apply: bool = False, image_type: str = "gene
                 }
             )
 
+        missing_rows = []
+        if prune_missing:
+            for row in rows:
+                if not (image_dir / row["filename"]).is_file():
+                    missing_rows.append(row["id"])
+
         for item in candidates:
             print(
                 "{} → {} [{}]".format(
@@ -89,12 +101,28 @@ def backfill_missing_images(app, *, apply: bool = False, image_type: str = "gene
                 )
             )
 
+        if missing_rows:
+            print(
+                "누락 파일로 삭제 예정인 SQLite 행: {}".format(
+                    ", ".join(missing_rows)
+                )
+            )
+
         if not apply:
-            print("미리보기: {}개 파일을 등록할 수 있습니다. --apply로 반영하세요.".format(len(candidates)))
+            print(
+                "미리보기: {}개 파일을 등록할 수 있습니다. --apply로 반영하세요.".format(
+                    len(candidates)
+                )
+            )
             return len(candidates)
 
         renamed = []
         try:
+            if prune_missing:
+                connection.executemany(
+                    "DELETE FROM image_metadata WHERE id = ?",
+                    [(image_id,) for image_id in missing_rows],
+                )
             for item in candidates:
                 if item["source"] != item["target"]:
                     item["source"].rename(item["target"])
@@ -120,7 +148,12 @@ def backfill_missing_images(app, *, apply: bool = False, image_type: str = "gene
                     item["target"].rename(item["source"])
             raise
 
-    print("SQLite 메타데이터 등록 완료: {}개".format(len(candidates)))
+    print(
+        "SQLite 메타데이터 등록 완료: {}개{}".format(
+            len(candidates),
+            ", 누락 행 삭제: {}개".format(len(missing_rows)) if prune_missing else "",
+        )
+    )
     return len(candidates)
 
 
@@ -138,6 +171,11 @@ def main() -> None:
         choices=("generated", "raw"),
         default="generated",
         help="등록할 파일 종류 (기본값: generated)",
+    )
+    parser.add_argument(
+        "--prune-missing",
+        action="store_true",
+        help="이미지 파일이 없는 기존 SQLite 행을 삭제합니다.",
     )
     parser.add_argument(
         "--database",
@@ -159,6 +197,7 @@ def main() -> None:
         create_app(test_config or None),
         apply=args.apply,
         image_type=args.image_type,
+        prune_missing=args.prune_missing,
     )
 
 
