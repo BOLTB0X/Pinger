@@ -18,9 +18,9 @@ class SketchDTO {
   factory SketchDTO.fromJson(Map<String, dynamic> json) {
     return SketchDTO(
       points: (json['points'] as List)
-          .map((e) => Offset(e['x'], e['y']))
+          .map((e) => Offset((e['x'] as num).toDouble(), (e['y'] as num).toDouble()))
           .toList(),
-      strokeWidth: json['strokeWidth'],
+      strokeWidth: (json['strokeWidth'] as num).toDouble(),
     );
   } // fromJson
 

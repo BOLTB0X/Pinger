@@ -7,6 +7,7 @@ class GeneratedImage {
   final String imageUrl;
   final DateTime timestamp;
   final String imageType;
+  final String? sketchJson;
 
   GeneratedImage({
     required this.docId,
@@ -15,6 +16,7 @@ class GeneratedImage {
     required this.imageUrl,
     required this.timestamp,
     this.imageType = 'generated',
+    this.sketchJson,
   }); // init
 
   factory GeneratedImage.fromJson(Map<String, dynamic> json) {
@@ -24,6 +26,8 @@ class GeneratedImage {
       filename: json['filename'],
       imageUrl: json['image_url'],
       timestamp: DateTime.parse(json['timestamp']),
+      imageType: json['image_type'] ?? 'generated',
+      sketchJson: json['sketch'],
     );
   } // fromJson
 
@@ -35,6 +39,7 @@ class GeneratedImage {
       imageUrl: imageUrl,
       timestamp: timestamp,
       imageType: imageType,
+      sketchJson: sketchJson,
     );
   } // toDTO
 } // GeneratedImage

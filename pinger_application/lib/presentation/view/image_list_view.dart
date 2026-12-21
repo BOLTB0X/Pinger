@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:convert';
 import '../../domain/models/generated_image.dart';
+import '../../domain/entities/drawing_manager.dart';
+import '../../data/models/sketch_dto.dart';
 import '../viewmodel/image_list_viewmodel.dart';
 import '../extension/canvas_dialog_buildContext.dart';
 
@@ -13,6 +16,14 @@ class ImageListView extends StatefulWidget {
 } // ImageListView
 
 class _ImageListViewState extends State<ImageListView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ImageListViewModel>().loadImages();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<ImageListViewModel>();
@@ -79,11 +90,18 @@ class _ImageListViewState extends State<ImageListView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.edit, color: Colors.green),
+            icon: const Icon(Icons.upload_file, color: Colors.green),
+            tooltip: '캔버스로 불러오기',
+            onPressed: () => _loadSketchOnCanvas(context, image),
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit, color: Colors.orange),
+            tooltip: '이름 수정',
             onPressed: () => viewModel.startEditing(image),
           ),
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.blue),
+            tooltip: '삭제',
             onPressed: () => _confirmDelete(context, viewModel, image),
           ),
         ],
@@ -125,6 +143,29 @@ class _ImageListViewState extends State<ImageListView> {
       ),
     );
   } // _buildEditingTile
+
+  void _loadSketchOnCanvas(BuildContext context, GeneratedImage image) {
+    if (image.sketchJson == null || image.sketchJson!.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('캔버스에 불러올 스케치 정보가 없습니다.')),
+      );
+      return;
+    }
+
+    try {
+      final decoded = jsonDecode(image.sketchJson!) as List<dynamic>;
+      final sketches = decoded.map((item) {
+        final json = Map<String, dynamic>.from(item as Map);
+        return SketchDTO.fromJson(json).toDomain();
+      }).toList();
+      context.read<DrawingManager>().loadSketches(sketches);
+      Navigator.pop(context);
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('스케치 정보를 불러오지 못했습니다.')),
+      );
+    }
+  }
 
   Future<void> _confirmDelete(
     BuildContext context,
