@@ -2,7 +2,7 @@
 
 <div align="center">
 
-   <img src="./img/Pinger-main.png" style="border:1px solid #ddd; border-radius:4px;" />
+   <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/Pinger-main.png?raw=true" style="border:1px solid #ddd; border-radius:4px;" />
    <p><strong> 손그림을 저장하고 편집하며 AI 이미지로 변환하는 풀스택 서비스 </strong></p>
 </div>
 
@@ -18,7 +18,7 @@
 ## Architecture
 
 <div align="center">
-  <img src="./img/aric-flow.png" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/aric-flow.png?raw=true" style="border:1px solid #ddd; border-radius:4px;" />
   <br>
   <p><strong> AI 생성 이미지 </strong></p>
 </div>
@@ -37,9 +37,9 @@ Flutter로 구현한 드로잉 화면에서 스케치를 작성하고, Flask 서
 <summary> Demo gif </summary>
 
 <div align="center">
-  <img src="./img/drawing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
-  <img src="./img/붓다_sk.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
-  <img src="./img/cat_sk.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/drawing.png?raw=true" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/%EB%B6%93%EB%8B%A4_sk.png?raw=true" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/cat_sk.png?raw=true" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
 </div>
 
 <p align="center">
@@ -660,10 +660,10 @@ CREATE TABLE IF NOT EXISTS image_metadata (
 
 <div align="center">
 
-  <img src="./img/세이브-ing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="https://github.com/BOLTB0X/Pinger/blob/main/Img/%EC%84%B8%EC%9D%B4%EB%B8%8C-ing.png?raw=true" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
   <img src="./Img/세이브-com.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
-  <img src="./img/붓다-세이브-ing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
-  <img src="./img/붓다-세이브-com.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./Img/붓다-세이브-ing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./Img/붓다-세이브-com.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
 
   | <img src="./Img/star_생성.gif" width="250" height="250"> | <img src="./Img/이미지리스트-불러오기_스타.png" width="250" height="250"> | <img src="./Img/스타복원.png" width="250" height="250"> |
   | :---: | :---: | :---: |
