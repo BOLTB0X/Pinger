@@ -10,17 +10,16 @@ Original file is located at
 """
 
 # Python
-!pip install python-dotenv
-# 서버 관련
-!pip install flask flask-cors pyngrok
-!pip install flask-ngrok
-!pip install pyngrok
-# AI 관련
-!pip install ftfy regex tqdm
-!pip install controlnet_aux
-!pip install diffusers transformers accelerate
-# Firebase
-!pip install flask flask-ngrok firebase-admin
+# !pip install python-dotenv
+# # 서버 관련
+# !pip install flask flask-cors pyngrok
+# !pip install flask-ngrok
+# !pip install pyngrok
+# # AI 관련
+# !pip install ftfy regex tqdm
+# !pip install controlnet_aux
+# !pip install diffusers transformers accelerate
+
 
 """**초기 환경 설정**
 
@@ -31,10 +30,17 @@ Original file is located at
 
 from google.colab import drive
 from dotenv import load_dotenv
+from google.colab import userdata
+import os
 
-drive.mount('/content/drive')
-load_dotenv('/content/drive/MyDrive/Colab Notebooks/Pinger/.env')
+os.environ["NGROK_AUTH_TOKEN"] = userdata.get("NGROK_AUTH_TOKEN")
+os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+token = userdata.get("NGROK_AUTH_TOKEN")
 
+print("Secret exists:", bool(token))
+print("Length:", len(token.strip()) if token else 0)
+print("Leading/trailing whitespace:", token != token.strip() if token else False)
+print("Contains newline:", ("\n" in token or "\r" in token) if token else False)
 
 
 """**이미지 생성 AI**"""
@@ -116,12 +122,11 @@ class ImageAI:
 
 """**REST** **API**
 
-- `generate` : 이미지 생성
-
-- `create` : DB에 저장
 """
 
 import os
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pyngrok import ngrok
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from flask_ngrok import run_with_ngrok
@@ -129,6 +134,27 @@ from flask_ngrok import run_with_ngrok
 app = Flask(__name__)
 run_with_ngrok(app)
 ngrok.set_auth_token(os.getenv('NGROK_AUTH_TOKEN'))
+
+image_ai = ImageAI()
+
+import os
+from pyngrok import ngrok
+from flask_cors import CORS
+from flask import Flask, render_template, request, jsonify
+from flask_ngrok import run_with_ngrok
+
+app = Flask(__name__)
+
+CORS(
+    app,
+    resources={
+        r"/generate": {
+            "origins": "*",
+            "allow_headers": ["Content-Type", "ngrok-skip-browser-warning"],
+            "methods": ["POST", "OPTIONS"],
+        }
+    },
+)
 
 image_ai = ImageAI()
 
@@ -148,7 +174,21 @@ def generate():
         return jsonify({"error": str(e)}), 500
 ## generate
 
+from pyngrok.exception import PyngrokNgrokError
+
 if __name__ == '__main__':
+    # pyngrok에 Secret에서 가져온 토큰을 설정합니다. 이미 등록되어 있다는 에러는 무시합니다.
+    if "NGROK_AUTH_TOKEN" in os.environ:
+        try:
+            ngrok.set_auth_token(os.environ["NGROK_AUTH_TOKEN"])
+        except PyngrokNgrokError as e:
+            if "Authtoken already set" in str(e):
+                print("이미 ngrok authtoken이 설정되어 있습니다. 다음 단계를 진행합니다.")
+            else:
+                raise e
+    else:
+        print("경고: NGROK_AUTH_TOKEN 환경 변수가 설정되지 않았습니다.")
+
     public_url = ngrok.connect(5000)
     print(" * ngrok tunnel: ", public_url)
     app.run()
