@@ -2,17 +2,9 @@
 
 <div align="center">
 
- | <img src="./Img/크롬진행01.png" width="300" height="300"> | <img src="./Img/크롬진행05.png" width="300" height="300"> |
- | :---: | :---: |
- | Web(Chrome): sketch |  Web(Chrome): AI Image |
-
- | <img src="./Img/n02.png" width="170" height="280"> | <img src="./Img/n03.png" width="170" height="280"> |
- | :---: | :---: |
- | Mobile: sketch | Mobile: AI Imag |
-
-  <p><strong> 손 드로잉 기반 FullStack </strong></p>
+   <img src="./img/Pinger-main.png" style="border:1px solid #ddd; border-radius:4px;" />
+   <p><strong> 손그림을 저장하고 편집하며 AI 이미지로 변환하는 풀스택 서비스 </strong></p>
 </div>
-
 
 - **IDE**: *Visual Studio Code*
 - **Client**: *Flutter* / *Dart*
@@ -26,50 +18,29 @@
 ## Architecture
 
 <div align="center">
-  <img src="./img/aric-flow.png" width="70%" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./img/aric-flow.png" style="border:1px solid #ddd; border-radius:4px;" />
   <br>
   <p><strong> AI 생성 이미지 </strong></p>
 </div>
 
+Flutter로 구현한 드로잉 화면에서 스케치를 작성하고, Flask 서버를 통해 AI 추론을 요청하여 생성된 이미지를 저장하고 관리할 수 있도록 구현했습니다.
 
-### Flow - 손그림 스케치 업로드 및 생성(분석) 요청
-
-<div align="center">
-
- | <img src="./img/크롬진행01.png" width="250" height="250"> | <img src="./img/크롬진행02.png" width="250" height="250"> | <img src="./img/크롬진행03.png" width="250" height="250"> |
- | :---: | :---: | :---: | 
- | 드로잉 sketch | 취소 or 스케치 저장 or AI 생성  | Loading  |
-
-</div>
-
-### Flow - 추론 및 결과 반환
-
-<div align="center">
-
- | <img src="./img/크롬진행04_코랩.png" width="550" height="200"> |
- | :---: | 
- | 생성한 이미지 전송(Colab) |
-
-</div>
-
-### Flow - Flask Server 및 ListView
-
-<div align="center">
-
-  | <img src="./img/크롬진행05.png" width="250" height="250"> | <img src="./img/크롬진행06.png" width="250" height="250"> | <img src="./img/크롬진행07.png" width="250" height="250"> |
-  | :---: | :---: | :---: | 
-  | 생성된 이미지 | 저장 | List  |
-
-</div>
+화면부터 API, 데이터베이스, 외부 AI 추론 서버 연동까지 직접 설계하고 구현했으며, 다른 기기에서도 접속하여 기능을 확인할 수 있도록 실행 환경을 구성했습니다.
 
 ---
 
 ## Features
 
-### [Client - Drawing](https://github.com/BOLTB0X/Pinger/tree/main/pinger_application/lib/domain/entities)
+### Client - Drawing
 
 <details>
 <summary> Demo gif </summary>
+
+<div align="center">
+  <img src="./img/drawing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./img/붓다_sk.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./img/cat_sk.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+</div>
 
 <p align="center">
   <table style="width:100%; text-align:center; border-spacing:20px;">
@@ -482,7 +453,10 @@ drawingManager.loadSketches(sketches);
 
 ---
 
-### AI
+
+## Backend
+
+### Backend - AI(Hugging Face 모델) 활용
 
 <details>
 <summary> Demo gif </summary>
@@ -650,8 +624,6 @@ def generate():
 
 ---
 
-## Backend
-
 ### Backend - Firestore -> SQLite
 
 <details>
@@ -687,6 +659,11 @@ CREATE TABLE IF NOT EXISTS image_metadata (
 <summary> Demo gif </summary>
 
 <div align="center">
+
+  <img src="./img/세이브-ing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./Img/세이브-com.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./img/붓다-세이브-ing.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
+  <img src="./img/붓다-세이브-com.png" width="130" height="240" style="border:1px solid #ddd; border-radius:4px;" />
 
   | <img src="./Img/star_생성.gif" width="250" height="250"> | <img src="./Img/이미지리스트-불러오기_스타.png" width="250" height="250"> | <img src="./Img/스타복원.png" width="250" height="250"> |
   | :---: | :---: | :---: |
